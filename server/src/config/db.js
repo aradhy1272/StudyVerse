@@ -1,28 +1,32 @@
 import mongoose from 'mongoose';
 
-export const connectDB = async () => {
-  try {
-    const connStr = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/studyverse';
-    
-    // Attempt standard connection first
-    try {
-      const conn = await mongoose.connect(connStr, {
-        serverSelectionTimeoutMS: 3000,
-      });
-      console.log(`[MongoDB Connected]: ${conn.connection.host}`);
-      return;
-    } catch (err) {
-      console.log('[MongoDB Local/Atlas direct connection failed. Falling back to MongoDB Memory Server...]');
-    }
+const sanitizeErrorMessage = (message) =>
+  String(message || '').replace(/\/\/[^@\s]+@/, '//***:***@');
 
-    // Fallback to Mongo Memory Server for instant out-of-the-box local operation
-    const { MongoMemoryServer } = await import('mongodb-memory-server');
-    const mongod = await MongoMemoryServer.create();
-    const uri = mongod.getUri();
-    const conn = await mongoose.connect(uri);
-    console.log(`[MongoDB Memory Server Started]: ${conn.connection.host}`);
+export const connectDB = async () => {
+  const connStr = process.env.MONGODB_URI;
+
+  if (!connStr || !connStr.trim()) {
+    const error = new Error(
+      'MONGODB_URI is missing. Set MONGODB_URI in server/.env (local) or in your hosting environment variables (e.g., Render).'
+    );
+    console.error(`[MongoDB Config Error]: ${error.message}`);
+    throw error;
+  }
+
+  try {
+    console.log('[MongoDB]: Connecting using MONGODB_URI...');
+    const conn = await mongoose.connect(connStr.trim(), {
+      serverSelectionTimeoutMS: 10000,
+    });
+    console.log(`[MongoDB Connected]: ${conn.connection.host} (db: ${conn.connection.name})`);
+    return conn;
   } catch (error) {
-    console.error(`Database Connection Error: ${error.message}`);
-    process.exit(1);
+    console.error('[MongoDB Connection Error]:', {
+      name: error.name,
+      code: error.code,
+      message: sanitizeErrorMessage(error.message),
+    });
+    throw error;
   }
 };

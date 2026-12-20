@@ -1,8 +1,8 @@
+import 'dotenv/config';
 import express from 'express';
 import http from 'http';
 import { Server } from 'socket.io';
 import cors from 'cors';
-import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -24,8 +24,6 @@ import adminRoutes from './routes/adminRoutes.js';
 import classroomRoutes from './routes/classroomRoutes.js';
 import announcementRoutes from './routes/announcementRoutes.js';
 import teacherRoutes from './routes/teacherRoutes.js';
-
-dotenv.config();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -95,11 +93,19 @@ io.on('connection', (socket) => {
   });
 });
 
-// Connect to Database and start Server
+// Connect to Database and start Server only after MongoDB connects
 const PORT = process.env.PORT || 5000;
 
-connectDB().then(() => {
-  server.listen(PORT, () => {
-    console.log(`🚀 [StudyVerse Server Running]: http://localhost:${PORT}`);
-  });
-});
+const startServer = async () => {
+  try {
+    await connectDB();
+    server.listen(PORT, () => {
+      console.log(`🚀 [StudyVerse Server Running]: http://localhost:${PORT}`);
+    });
+  } catch (error) {
+    console.error('[Server Startup Aborted]: Failed to connect to MongoDB.');
+    process.exit(1);
+  }
+};
+
+startServer();
